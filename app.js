@@ -378,7 +378,18 @@
   });
 
   /* ───────── démarrage ───────── */
-  function start(d) { restore(d); render(); }
+  function hideBoot() {
+    var b = document.getElementById("boot"); if (!b || b.classList.contains("hide")) return;
+    b.classList.add("hide"); setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 600);
+  }
+  function start(d) {
+    var t0 = Date.now();
+    restore(d); render();
+    // on garde l'écran de chargement le temps que la police arrive (1,5 s max) et au moins 700 ms
+    var fontsReady = (document.fonts && document.fonts.ready) ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 1500); })]) : Promise.resolve();
+    fontsReady.then(function () { setTimeout(hideBoot, Math.max(0, 700 - (Date.now() - t0))); });
+    setTimeout(hideBoot, 3000);
+  }
   if (hot && hot.ready) hot.ready(function (d) { start(d); });
   else start(null);
 })();
