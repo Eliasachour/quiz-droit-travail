@@ -7,7 +7,8 @@
 <meta name="claude:search" content="Quiz interactif de révision en droit du travail, avec un onglet par fiche et une carte des questions sur le côté. Questions à choix unique, à réponses multiples, à remettre dans l’ordre ou à associer, classées en 4 niveaux du plus simple au plus difficile, avec une explication après chaque réponse et un bilan final. Interface claire et moderne, thème clair ou sombre automatique.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"></noscript>
 <style>
 /* Refonte d'après la maquette « Quiz droit du travail, refonte » :
    Plus Jakarta Sans, sarcelle en accent, un teint par niveau (sarcelle, indigo, ambre, grenat),
@@ -219,6 +220,10 @@ button:disabled{cursor:not-allowed}
 .topics{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
 .topics li{padding:6px 14px;border-radius:99px;background:var(--surface2);font-size:14px;font-weight:600}
 
+.skel{min-height:360px}
+.sk{border-radius:12px;background:linear-gradient(90deg,var(--surface2) 25%,var(--line) 50%,var(--surface2) 75%);background-size:200% 100%;animation:skel 1.2s linear infinite}
+.sk.s1{height:30px;width:70%}.sk.s2{height:30px;width:45%}.sk.s3{height:64px}
+@keyframes skel{to{background-position:-200% 0}}
 .foot{color:var(--muted);font-size:13px;max-width:70ch;margin:8px 0 0}
 
 /* ── écran de chargement ── */
@@ -261,9 +266,6 @@ button:disabled{cursor:not-allowed}
 </div>
 
 <script src="fiche1.js"></script>
-<script src="fiche2.js"></script>
-<script src="fiche3.js"></script>
-<script src="fiche4.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

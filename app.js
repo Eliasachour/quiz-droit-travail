@@ -3,12 +3,12 @@
 
   var FICHES = window.FICHES || {};
   var TABS = [
-    { id: "f1", n: 1, title: "Hiérarchie des normes", sub: "Sources et articulation" },
-    { id: "f2", n: 2, title: "Recrutement", sub: "Statut, contrats, coût",
+    { id: "f1", n: 1, title: "Hiérarchie des normes", count: 62 },
+    { id: "f2", n: 2, title: "Recrutement", count: 53,
       topics: ["Contrat de travail et subordination", "CDI et période d’essai", "CDD : motifs, durée, carence", "Requalification", "Intérim", "Apprentissage", "Coût CDD vs intérim", "Offre et promesse d’embauche"] },
-    { id: "f3", n: 3, title: "Durée du travail", sub: "Temps, repos, planning",
+    { id: "f3", n: 3, title: "Durée du travail", count: 62,
       topics: ["Temps de travail effectif", "35 h et heures supplémentaires", "Contingent", "Durées maximales", "Repos quotidien et hebdomadaire", "Nuit et dimanche", "Temps partiel", "Forfaits et preuve"] },
-    { id: "f4", n: 4, title: "Pouvoir disciplinaire", sub: "Sanctions et procédure",
+    { id: "f4", n: 4, title: "Pouvoir disciplinaire", count: 51,
       topics: ["Définition de la sanction", "Faute simple, grave, lourde", "Échelle des sanctions", "Délais de 2 mois et 3 ans", "Procédure et jours ouvrables", "Mise à pied", "Contrôle du juge"] }
   ];
   var KEY = "quiz-droit-travail-v1";
@@ -42,6 +42,40 @@
   function mapOpen() { return draft.__mapOpen !== undefined ? draft.__mapOpen : window.innerWidth >= 900; }
   function pct(x) { return Math.round(x * 100); }
   function pts(x) { return (Math.round(x * 10) / 10).toString().replace(".", ","); }
+
+  /* ───────── chargement à la demande des fiches ───────── */
+  var loads = {};   // id -> "loading" | "ok" | "error"
+  function loadFiche(id) {
+    if (FICHES[id]) { loads[id] = "ok"; return Promise.resolve(); }
+    if (loads[id] === "loading" && loads["p" + id]) return loads["p" + id];
+    loads[id] = "loading";
+    loads["p" + id] = new Promise(function (resolve) {
+      var sc = document.createElement("script");
+      sc.src = "fiche" + id.slice(1) + ".js"; sc.async = true;
+      sc.onload = function () { loads[id] = FICHES[id] ? "ok" : "error"; resolve(); };
+      sc.onerror = function () { loads[id] = "error"; resolve(); };
+      document.head.appendChild(sc);
+    });
+    return loads["p" + id];
+  }
+  function ensure(id) {
+    if (FICHES[id] || loads[id] === "error") return;
+    loadFiche(id).then(function () { if (state.tab === id) render(); });
+  }
+  function prefetchRest() {
+    var rest = TABS.map(function (t) { return t.id; }).filter(function (id) { return !FICHES[id]; });
+    (function step() {
+      var id = rest.shift(); if (!id) return;
+      if (loads[id]) { step(); return; }
+      loadFiche(id).then(function () { renderTabs(); step(); });
+    })();
+  }
+  function tabCount(id) { return TABS.filter(function (x) { return x.id === id; })[0].count; }
+  function doneOf(id) {
+    var A = state.ans[id] || {}, d = 0, sum = 0;
+    Object.keys(A).forEach(function (k) { if (A[k] && A[k].done) { d++; sum += A[k].score; } });
+    return { done: d, sum: sum };
+  }
 
   /* ───────── persistance ───────── */
   var hot = window.claude && window.claude.hot;
@@ -103,23 +137,29 @@
   function render() {
     renderTabs();
     var main = $("#main"), id = state.tab, F = FICHES[id];
-    if (!F) main.innerHTML = soonHTML(id);
+    if (!F) { ensure(id); main.innerHTML = loadingHTML(id); }
     else {
       var result = state.view[id] === "result";
       main.innerHTML = '<div class="cols"><div class="mainc">' + levelsHTML(id, result) + (result ? resultHTML(id) : quizHTML(id)) + "</div>" + mapHTML(id) + "</div>";
     }
     var sum = 0, tot = 0;
-    Object.keys(FICHES).forEach(function (k) { var x = ficheStats(k); sum += x.sum; tot += x.total; });
-    var cs = F ? ficheStats(id) : null;
+    TABS.forEach(function (t) { sum += doneOf(t.id).sum; tot += t.count; });
+    var dn = doneOf(id);
     $("#total").innerHTML = '<div><div class="lbl">Score</div><div class="val">' + pts(sum) + ' <span>/ ' + tot + " pts</span></div></div>" +
-      (cs ? '<div class="sep" aria-hidden="true"></div><div><div class="lbl">Faites</div><div class="val">' + cs.done + " <span>/ " + cs.total + "</span></div></div>" : "");
+      '<div class="sep" aria-hidden="true"></div><div><div class="lbl">Faites</div><div class="val">' + dn.done + " <span>/ " + tabCount(id) + "</span></div></div>";
     save();
+  }
+
+  function loadingHTML(id) {
+    var t = TABS.filter(function (x) { return x.id === id; })[0];
+    if (loads[id] === "error") return '<section class="card" role="alert"><h2 class="qtext">Impossible de charger la fiche ' + t.n + '</h2><p class="hint">Vérifie ta connexion, puis réessaie.</p><div><button class="btn" data-act="retry">Réessayer</button></div></section>';
+    return '<section class="card skel" aria-busy="true" aria-label="Chargement de la fiche ' + t.n + '"><div class="sk s1"></div><div class="sk s2"></div><div class="sk s3"></div><div class="sk s3"></div><div class="sk s3"></div><p class="hint">Chargement de la fiche ' + t.n + " · " + esc(t.title) + "…</p></section>";
   }
 
   function renderTabs() {
     $("#tabs").innerHTML = TABS.map(function (t) {
-      var st = ficheStats(t.id), sel = state.tab === t.id;
-      var tail = st && st.done ? '<span class="pct">' + pct(st.done / st.total) + " %</span>" : "";
+      var d = doneOf(t.id), sel = state.tab === t.id;
+      var tail = d.done ? '<span class="pct">' + pct(d.done / t.count) + " %</span>" : "";
       return '<button class="tab" role="tab" id="tab-' + t.id + '" aria-selected="' + sel + '" data-tab="' + t.id + '">' +
         '<span class="n" aria-hidden="true">' + t.n + "</span>" + esc(t.title) + tail + "</button>";
     }).join("");
@@ -284,7 +324,7 @@
     h += '<div class="row-actions">' +
       (missed.length ? '<button class="btn" data-act="redo">Refaire les ' + missed.length + " ratées</button>" : "") +
       '<button class="btn ghost" data-act="reset">' + (confirmReset ? "Sûr ? Clique encore pour tout effacer" : "Tout recommencer") + "</button>" +
-      (nextTab ? (FICHES[nextTab.id] ? '<button class="btn" data-tab="' + nextTab.id + '">Fiche ' + nextTab.n + " suivante" + IC.right + "</button>" : '<button class="btn ghost" disabled>Fiche ' + nextTab.n + " · bientôt</button>") : "") + "</div>";
+      (nextTab ? '<button class="btn" data-tab="' + nextTab.id + '">Fiche ' + nextTab.n + " suivante" + IC.right + "</button>" : "") + "</div>";
     if (missed.length) {
       h += '<div class="review"><h3>À revoir</h3>' + missed.map(function (x) {
         var a = A[x.q.id];
@@ -330,6 +370,7 @@
     var t = e.target.closest("button"); if (!t || t.disabled) return;
     var id = state.tab, F = FICHES[id], q;
     if (t.dataset.tab) { state.tab = t.dataset.tab; confirmReset = false; render(); return; }
+    if (t.dataset.act === "retry") { loads[id] = undefined; loads["p" + id] = undefined; render(); return; }
     if (!F) return;
     q = currentQ(id);
     if (t.dataset.opt !== undefined) {
@@ -357,6 +398,9 @@
     }
   });
 
+  function warm(e) { var t = e.target.closest && e.target.closest("[data-tab]"); if (t) ensure(t.dataset.tab); }
+  document.addEventListener("pointerover", warm); document.addEventListener("focusin", warm);
+
   document.addEventListener("change", function (e) {
     var s = e.target.closest("select[data-left]"); if (!s) return;
     var q = currentQ(state.tab), d = draft[q.id] || (draft[q.id] = q.pairs.map(function () { return -1; }));
@@ -380,14 +424,17 @@
   /* ───────── démarrage ───────── */
   function hideBoot() {
     var b = document.getElementById("boot"); if (!b || b.classList.contains("hide")) return;
-    b.classList.add("hide"); setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 600);
+    b.classList.add("hide"); setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 500);
   }
   function start(d) {
-    var t0 = Date.now();
-    restore(d); render();
-    // on garde l'écran de chargement le temps que la police arrive (1,5 s max) et au moins 700 ms
-    var fontsReady = (document.fonts && document.fonts.ready) ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 1500); })]) : Promise.resolve();
-    fontsReady.then(function () { setTimeout(hideBoot, Math.max(0, 700 - (Date.now() - t0))); });
+    restore(d);
+    if (!TABS.some(function (t) { return t.id === state.tab; })) state.tab = "f1";
+    // on charge d'abord la fiche affichée, le reste arrive en arrière-plan
+    loadFiche(state.tab).then(function () {
+      render(); requestAnimationFrame(function () { requestAnimationFrame(hideBoot); });
+      var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 250); };
+      idle(prefetchRest);
+    });
     setTimeout(hideBoot, 3000);
   }
   if (hot && hot.ready) hot.ready(function (d) { start(d); });
