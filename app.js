@@ -30,6 +30,16 @@
     if (avoidIdentity && n > 1 && a.every(function (v, k) { return v === k; })) a.push(a.shift());
     return a;
   }
+
+  var IC = {
+    ok: '<svg class="i-ok" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>',
+    ko: '<svg class="i-ko" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>',
+    part: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg>',
+    left: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>',
+    right: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>',
+    chev: '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>'
+  };
+  function mapOpen() { return draft.__mapOpen !== undefined ? draft.__mapOpen : window.innerWidth >= 900; }
   function pct(x) { return Math.round(x * 100); }
   function pts(x) { return (Math.round(x * 10) / 10).toString().replace(".", ","); }
 
@@ -92,32 +102,44 @@
   /* ───────── rendu général ───────── */
   function render() {
     renderTabs();
-    var main = $("#main");
-    var F = FICHES[state.tab];
-    if (!F) main.innerHTML = soonHTML(state.tab);
-    else main.innerHTML = '<div class="layout">' + sideHTML(state.tab) + '<div class="stage">' +
-      (state.view[state.tab] === "result" ? resultHTML(state.tab) : quizHTML(state.tab)) + "</div></div>";
-    var sum = 0, tot = 0, done = 0;
-    Object.keys(FICHES).forEach(function (k) { var x = ficheStats(k); sum += x.sum; tot += x.total; done += x.done; });
-    $("#total").innerHTML = "<strong>" + pts(sum) + "</strong><span>" + (sum < 2 ? "point" : "points") + " sur " + tot + " · " + done + " questions faites</span>";
+    var main = $("#main"), id = state.tab, F = FICHES[id];
+    if (!F) main.innerHTML = soonHTML(id);
+    else {
+      var result = state.view[id] === "result";
+      main.innerHTML = '<div class="cols"><div class="mainc">' + levelsHTML(id, result) + (result ? resultHTML(id) : quizHTML(id)) + "</div>" + mapHTML(id) + "</div>";
+    }
+    var sum = 0, tot = 0;
+    Object.keys(FICHES).forEach(function (k) { var x = ficheStats(k); sum += x.sum; tot += x.total; });
+    var cs = F ? ficheStats(id) : null;
+    $("#total").innerHTML = '<div><div class="lbl">Score</div><div class="val">' + pts(sum) + ' <span>/ ' + tot + " pts</span></div></div>" +
+      (cs ? '<div class="sep" aria-hidden="true"></div><div><div class="lbl">Faites</div><div class="val">' + cs.done + " <span>/ " + cs.total + "</span></div></div>" : "");
     save();
   }
 
   function renderTabs() {
     $("#tabs").innerHTML = TABS.map(function (t) {
       var st = ficheStats(t.id), sel = state.tab === t.id;
-      var tail = FICHES[t.id] ? (st && st.done ? '<span class="pct">' + pct(st.done / st.total) + " %</span>" : "") : "<small>bientôt</small>";
+      var tail = st && st.done ? '<span class="pct">' + pct(st.done / st.total) + " %</span>" : "";
       return '<button class="tab" role="tab" id="tab-' + t.id + '" aria-selected="' + sel + '" data-tab="' + t.id + '">' +
-        '<span class="n">' + t.n + "</span><b>" + esc(t.title) + "</b>" + tail + "</button>";
+        '<span class="n" aria-hidden="true">' + t.n + "</span>" + esc(t.title) + tail + "</button>";
     }).join("");
   }
 
   function soonHTML(id) {
     var t = TABS.filter(function (x) { return x.id === id; })[0];
     return '<section class="card soon-card" role="tabpanel" aria-labelledby="tab-' + id + '">' +
-      '<span class="chip">Pas encore ouverte</span><h2 style="margin-top:12px">Fiche ' + t.n + " · " + esc(t.title) + "</h2>" +
-      "<p>On avance fiche par fiche : celle-ci s’ouvre quand tu as fini la fiche 1 et que tu me dis go. Elle reprendra le même principe, du plus simple au plus dur, avec une explication après chaque réponse.</p>" +
-      '<ul class="topics">' + t.topics.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></section>";
+      '<span class="chip">Pas encore ouverte</span><h2>Fiche ' + t.n + " · " + esc(t.title) + "</h2>" +
+      "<p>Cette fiche arrive bientôt, avec le même principe : du plus simple au plus dur, une explication après chaque réponse.</p>" +
+      (t.topics ? '<ul class="topics">' + t.topics.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") + "</section>";
+  }
+
+  function levelsHTML(id, inResult) {
+    var F = FICHES[id], st = ficheStats(id), cur = inResult ? null : currentQ(id);
+    return '<ol class="lvls" aria-label="Niveaux de difficulté">' + F.levels.map(function (l) {
+      var s = st.lv[l.n - 1], on = cur && cur.level === l.n;
+      return '<li class="lv l' + l.n + (on ? " on" : "") + '"' + (on ? ' aria-current="true"' : "") + '><div class="lh"><span class="ln">Niveau ' + l.n + '</span><span class="lc">' + s.done + "/" + s.total + '</span></div>' +
+        '<div class="lname">' + esc(l.name) + '</div><div class="lbar" aria-hidden="true"><i style="width:' + (s.total ? pct(s.done / s.total) : 0) + '%"></i></div></li>';
+    }).join("") + "</ol>";
   }
 
   /* ───────── écran de question ───────── */
@@ -129,17 +151,15 @@
 
   function quizHTML(id) {
     var F = FICHES[id], A = state.ans[id] || (state.ans[id] = {});
-    var q = currentQ(id), idx = state.cur[id], a = A[q.id], done = !!(a && a.done);
-    var st = ficheStats(id);
-    var h = '<section role="tabpanel" aria-labelledby="tab-' + id + '">';
-
-    h += '<article class="card l' + q.level + '">';
-    h += '<div class="qhead"><span class="chip lvl">Niveau ' + q.level + " · " + esc(F.levels[q.level - 1].name) + '</span><span class="chip">' + typeLabel(q) + '</span><span class="qcount">Question ' + (idx + 1) + " / " + F.questions.length + "</span></div>";
+    var q = currentQ(id), idx = state.cur[id], a = A[q.id], done = !!(a && a.done), n = F.questions.length;
+    var h = '<section class="card l' + q.level + '" role="tabpanel" aria-labelledby="tab-' + id + '">';
+    h += '<div class="qtop"><div class="qhead"><div class="chips"><span class="chip lvl">Niveau ' + q.level + " · " + esc(F.levels[q.level - 1].name) + '</span><span class="chip">' + typeLabel(q) + '</span></div>' +
+      '<span class="qcount">Question ' + (idx + 1) + ' <span>sur ' + n + "</span></span></div>" +
+      '<div class="pbar" role="progressbar" aria-label="Progression" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + (idx + 1) + '"><i style="width:' + ((idx + 1) / n * 100) + '%"></i></div></div>';
     h += '<h2 class="qtext" id="qtext">' + esc(q.q) + "</h2>";
     h += '<div class="qlist" role="' + (q.type === "single" ? "radiogroup" : "group") + '" aria-labelledby="qtext">' + answerHTML(q, a, done) + "</div>";
     if (done) h += feedbackHTML(q, a);
     h += actionsHTML(q, id, idx, done);
-    h += "</article>";
     return h + "</section>";
   }
 
@@ -165,7 +185,8 @@
           else if (!isRight && on) { cls += " wrong"; tag = q.type === "multi" ? "À ne pas cocher" : "Ton choix"; if (q.why && q.why[oi]) extra = '<span class="why">' + esc(q.why[oi]) + "</span>"; }
         } else if (on) cls += " sel";
         h += '<button class="' + cls + '" data-opt="' + oi + '" role="' + (q.type === "single" ? "radio" : "checkbox") + '" aria-checked="' + on + '"' + (done ? " disabled" : "") + ">" +
-          '<span class="lt">' + (q.fixed ? (oi === 0 ? "V" : "F") : LETTERS[pos]) + '</span><span class="tx">' + esc(q.opts[oi]) + (tag ? '<span class="tag">' + tag + "</span>" : "") + extra + "</span></button>";
+          '<span class="lt" aria-hidden="true">' + (q.fixed ? (oi === 0 ? "V" : "F") : LETTERS[pos]) + '</span><span class="tx">' + esc(q.opts[oi]) + (tag ? '<span class="tag">' + tag + "</span>" : "") + extra + "</span>" +
+          '<span class="dot" aria-hidden="true">' + IC.ok + IC.ko + "</span></button>";
       });
     } else if (q.type === "order") {
       var arr = done ? a.sel : (draft[q.id] || (draft[q.id] = p.start.slice()));
@@ -191,7 +212,7 @@
 
   function feedbackHTML(q, a) {
     var s = status(a.score), head = s === "ok" ? "Exact !" : s === "part" ? "Presque" : "Pas cette fois";
-    var h = '<div class="fb ' + s + '" aria-live="polite"><div class="vd"><b>' + head + "</b><span>" + pts(a.score) + " point sur 1</span></div>";
+    var h = '<div class="fb ' + s + '" aria-live="polite"><div class="vd"><b>' + head + "</b><span>" + pts(a.score) + (a.score >= 2 ? " points" : " point") + " sur 1</span></div>";
     h += "<p>" + esc(q.exp) + "</p>";
     if (q.tip) h += '<div class="tip"><b>À retenir.</b> ' + esc(q.tip) + "</div>";
     return h + "</div>";
@@ -208,39 +229,40 @@
 
   function actionsHTML(q, id, idx, done) {
     var F = FICHES[id], last = idx === F.questions.length - 1, h = '<div class="actions">';
-    h += '<button class="btn ghost" data-act="prev"' + (idx === 0 ? " disabled" : "") + ">← Précédente</button>";
+    h += '<button class="btn ghost" data-act="prev"' + (idx === 0 ? " disabled" : "") + ">" + IC.left + "Précédente</button>";
+    h += '<div class="right">';
     if (!done) {
-      var hint = q.type === "multi" ? "Coche toutes les bonnes réponses, puis valide." : q.type === "order" ? "Utilise ▲ ▼ pour déplacer, puis valide." : q.type === "match" ? "Choisis une réponse pour chaque ligne." : "";
-      h += '<span class="hint">' + hint + '</span><button class="btn" data-act="validate"' + (canValidate(q) ? "" : " disabled") + ">Valider</button>";
+      var d = draft[q.id], hint;
+      if (q.type === "single") hint = d == null ? "Choisis une réponse pour valider" : "Réponse " + (q.fixed ? (d === 0 ? "V" : "F") : LETTERS[prepare(q).perm.indexOf(d)]) + " sélectionnée";
+      else if (q.type === "multi") hint = d && d.length ? d.length + " réponse" + (d.length > 1 ? "s" : "") + " cochée" + (d.length > 1 ? "s" : "") : "Coche toutes les bonnes réponses, puis valide";
+      else if (q.type === "order") hint = "Utilise ▲ ▼ pour déplacer, puis valide";
+      else hint = canValidate(q) ? "Tout est rempli, tu peux valider" : "Choisis une réponse pour chaque ligne";
+      h += '<p class="hint" aria-live="polite">' + hint + '</p><button class="btn" data-act="validate"' + (canValidate(q) ? "" : " disabled") + ">Valider</button>";
     } else {
-      h += '<span class="hint"></span><button class="btn" data-act="next">' + (last ? "Voir mon bilan" : "Question suivante →") + "</button>";
+      h += '<p class="hint" aria-live="polite">Réponse enregistrée</p><button class="btn" data-act="next">' + (last ? "Voir mon bilan" : "Suivante") + IC.right + "</button>";
     }
-    return h + "</div>";
+    return h + "</div></div>";
   }
 
-  function sideHTML(id) {
+  function mapHTML(id) {
     var F = FICHES[id], A = state.ans[id] || {}, st = ficheStats(id), cur = currentQ(id);
-    var inResult = state.view[id] === "result";
-    var tabInfo = TABS.filter(function (x) { return x.id === id; })[0];
-    var open = !!draft.__mapOpen;
-    var h = '<aside class="side' + (open ? " open" : "") + '" aria-label="Progression et plan des questions">';
-    h += '<div class="sh"><div class="ring" style="--p:' + pct(st.done / st.total) + '"><span>' + pct(st.done / st.total) + '%</span></div>' +
-      '<div class="tt"><b>Fiche ' + tabInfo.n + " · " + esc(tabInfo.title) + "</b><small>" + st.done + " / " + st.total + " faites · " + pts(st.sum) + " pt</small></div>" +
-      '<button class="tog" data-act="toggle-map" aria-expanded="' + open + '">Plan ' + (open ? "▴" : "▾") + "</button></div>";
-    h += '<div class="sbody">';
+    var inResult = state.view[id] === "result", open = mapOpen();
+    var h = '<aside class="map" aria-label="Carte des questions"><details' + (open ? " open" : "") + '>';
+    h += '<summary data-act="toggle-map" id="map-sum"><span class="t">Carte des questions</span><span class="r">' + st.done + " / " + st.total + IC.chev + "</span></summary>";
+    h += '<div class="mbody">';
     F.levels.forEach(function (l) {
       var s = st.lv[l.n - 1];
-      h += '<div class="sg l' + l.n + '"><div class="gh"><b>Niveau ' + l.n + "</b><span>" + esc(l.name) + "</span><em>" + s.done + "/" + s.total + '</em></div>' +
-        '<div class="gb"><i style="width:' + (s.total ? pct(s.done / s.total) : 0) + '%"></i></div><div class="dots">';
+      h += '<section class="mg l' + l.n + '" aria-label="Niveau ' + l.n + '"><div class="gh"><b>Niveau ' + l.n + " <span>· " + esc(l.name) + "</span></b><em>" + s.done + "/" + s.total + '</em></div><div class="tiles">';
       F.questions.forEach(function (q, i) {
         if (q.level !== l.n) return;
-        var a = A[q.id], c = "dot" + (a && a.done ? " " + status(a.score) : "") + (!inResult && q.id === cur.id ? " cur" : "");
-        h += '<button class="' + c + '" data-go="' + i + '" aria-label="Question ' + (i + 1) + '">' + (i + 1) + "</button>";
+        var a = A[q.id], stt = a && a.done ? status(a.score) : "", isCur = !inResult && q.id === cur.id;
+        var lab = "Question " + (i + 1) + (stt === "ok" ? ", juste" : stt === "part" ? ", partielle" : stt === "ko" ? ", ratée" : "");
+        h += '<button class="tile ' + stt + (isCur ? " cur" : "") + '"' + (isCur ? ' aria-current="true"' : "") + ' data-go="' + i + '" aria-label="' + lab + '">' + (i + 1) + "</button>";
       });
-      h += "</div></div>";
+      h += "</div></section>";
     });
-    h += '<div class="legend"><span><i style="border-color:var(--good);background:var(--good-soft)"></i>juste</span><span><i style="border-color:var(--warn);background:var(--warn-soft)"></i>partielle</span><span><i style="border-color:var(--bad);background:var(--bad-soft)"></i>ratée</span></div>';
-    return h + "</div></aside>";
+    h += '<ul class="legend" aria-label="Légende"><li><span style="color:var(--ok)">' + IC.ok.replace('class="i-ok"', "") + '</span>juste</li><li><span style="color:var(--part)">' + IC.part + '</span>partielle</li><li><span style="color:var(--bad)">' + IC.ko.replace('class="i-ko"', "") + "</span>ratée</li></ul>";
+    return h + "</div></details></aside>";
   }
 
   /* ───────── bilan ───────── */
@@ -251,25 +273,25 @@
       p >= 0.7 ? "Bon niveau. Quelques points à reprendre avant de passer à la suite." :
       p >= 0.5 ? "La base est là, mais certains points méritent une relecture. Refais les questions ratées." :
       "On reprend la fiche " + tabInfo.n + " tranquillement, puis on refait le quiz. Les explications sont là pour ça.";
-    var h = '<section role="tabpanel" aria-labelledby="tab-' + id + '"><article class="card res"><span class="chip">Bilan · Fiche ' + tabInfo.n + '</span>';
-    h += '<div class="big" style="margin-top:12px">' + pts(st.sum) + "<small> / " + st.total + "</small></div>";
+    var h = '<div class="card res" role="tabpanel" aria-labelledby="tab-' + id + '"><span class="chip lvl">Bilan · Fiche ' + tabInfo.n + '</span>';
+    h += '<div class="big">' + pts(st.sum) + "<small> / " + st.total + "</small></div>";
     h += '<p class="msg">' + pct(p) + " % de réussite. " + msg + "</p>";
     h += '<div class="rl">' + F.levels.map(function (l) {
       var s = st.lv[l.n - 1], v = s.total ? s.sum / s.total : 0;
-      return '<div class="row l' + l.n + '"><span>Niveau ' + l.n + " · " + esc(l.name) + '</span><span class="bar"><i style="width:' + pct(v) + '%"></i></span><span class="v">' + pts(s.sum) + " / " + s.total + "</span></div>";
+      return '<div class="row l' + l.n + '"><span class="nm"><b>Niveau ' + l.n + "</b> · " + esc(l.name) + '</span><span class="bar"><i style="width:' + pct(v) + '%"></i></span><span class="v">' + pts(s.sum) + " / " + s.total + "</span></div>";
     }).join("") + "</div>";
     var missed = F.questions.map(function (q, i) { return { q: q, i: i }; }).filter(function (x) { var a = A[x.q.id]; return !a || !a.done || a.score < 0.999; });
     h += '<div class="row-actions">' +
       (missed.length ? '<button class="btn" data-act="redo">Refaire les ' + missed.length + " ratées</button>" : "") +
       '<button class="btn ghost" data-act="reset">' + (confirmReset ? "Sûr ? Clique encore pour tout effacer" : "Tout recommencer") + "</button>" +
-      (nextTab ? (FICHES[nextTab.id] ? '<button class="btn" data-tab="' + nextTab.id + '">Fiche ' + nextTab.n + " suivante →</button>" : '<button class="btn ghost" disabled>Fiche ' + nextTab.n + " · bientôt</button>") : "") + "</div>";
+      (nextTab ? (FICHES[nextTab.id] ? '<button class="btn" data-tab="' + nextTab.id + '">Fiche ' + nextTab.n + " suivante" + IC.right + "</button>" : '<button class="btn ghost" disabled>Fiche ' + nextTab.n + " · bientôt</button>") : "") + "</div>";
     if (missed.length) {
       h += '<div class="review"><h3>À revoir</h3>' + missed.map(function (x) {
         var a = A[x.q.id];
         return '<div class="rv"><span class="qq">' + (x.i + 1) + ". " + esc(x.q.q) + '</span><span class="sc">' + (a && a.done ? pts(a.score) + " pt" : "non faite") + '</span><button data-go="' + x.i + '">Revoir</button></div>';
       }).join("") + "</div>";
     }
-    return h + "</article></section>";
+    return h + "</div>";
   }
 
   /* ───────── actions ───────── */
@@ -285,7 +307,7 @@
     refocus('[data-act="next"]');
   }
   function go(i) {
-    var id = state.tab; draft.__mapOpen = false; state.cur[id] = i; state.view[id] = "q"; render();
+    var id = state.tab; if (window.innerWidth < 900) draft.__mapOpen = false; state.cur[id] = i; state.view[id] = "q"; render();
     var el = $(".card"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start", behavior: "auto" });
   }
   function next() {
@@ -303,6 +325,8 @@
   }
 
   document.addEventListener("click", function (e) {
+    var sm = e.target.closest("summary[data-act]");
+    if (sm) { e.preventDefault(); draft.__mapOpen = !mapOpen(); render(); refocus("#map-sum"); return; }
     var t = e.target.closest("button"); if (!t || t.disabled) return;
     var id = state.tab, F = FICHES[id], q;
     if (t.dataset.tab) { state.tab = t.dataset.tab; confirmReset = false; render(); return; }
