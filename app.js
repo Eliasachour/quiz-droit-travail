@@ -221,7 +221,7 @@
         if (done) {
           var isRight = q.type === "single" ? oi === q.correct : !!cset[oi];
           if (isRight && on) { cls += " right"; tag = q.type === "multi" ? "Bonne réponse, tu l’as cochée" : "Bonne réponse"; }
-          else if (isRight && !on) { cls += " missed"; tag = q.type === "multi" ? "À cocher : tu l’as oubliée" : "C’était celle-ci"; }
+          else if (isRight && !on) { if (q.type === "multi") { cls += " missed"; tag = "À cocher : tu l’as oubliée"; } else { cls += " right reveal"; tag = "C’était celle-ci"; } }
           else if (!isRight && on) { cls += " wrong"; tag = q.type === "multi" ? "À ne pas cocher" : "Ton choix"; if (q.why && q.why[oi]) extra = '<span class="why">' + esc(q.why[oi]) + "</span>"; }
         } else if (on) cls += " sel";
         h += '<button class="' + cls + '" data-opt="' + oi + '" role="' + (q.type === "single" ? "radio" : "checkbox") + '" aria-checked="' + on + '"' + (done ? " disabled" : "") + ">" +

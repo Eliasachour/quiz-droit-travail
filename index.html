@@ -18,7 +18,7 @@
   --bg:#F2F5F8; --surface:#FFFFFF; --surface2:#EDF1F5; --ink:#0F1B2D; --muted:#4B5A6E; --line:#D9E0E8;
   --accent:#0B6E7B; --accentInk:#FFFFFF; --accentSoft:#E0F2F4; --accentText:#0A5F6B;
   --l1:#0B6E7B; --l2:#4457B8; --l3:#8F5200; --l4:#A82B54;
-  --ok:#0B6E7B; --okSoft:#E0F2F4; --part:#8F5200; --partSoft:#FBF0DC; --bad:#A82B54; --badSoft:#FBE9EF;
+  --ok:#15803D; --okSoft:#E3F5EA; --part:#B45309; --partSoft:#FFF1DC; --bad:#C62828; --badSoft:#FDEAEA;
   --shadow:0 12px 32px -16px rgba(15,27,45,.18);
   color-scheme:light;
 }
@@ -27,7 +27,7 @@
     --bg:#0B1220; --surface:#131C2E; --surface2:#1B2740; --ink:#EEF2F8; --muted:#A9B6CA; --line:#2A3752;
     --accent:#5CC8D6; --accentInk:#06222A; --accentSoft:#12323C; --accentText:#7FDCE8;
     --l1:#5CC8D6; --l2:#9DB0F5; --l3:#EDBB5A; --l4:#F594B0;
-    --ok:#7FDCE8; --okSoft:#12323C; --part:#EDBB5A; --partSoft:#3A2B10; --bad:#F594B0; --badSoft:#3A1B28;
+    --ok:#5EDB8F; --okSoft:#123826; --part:#FFB547; --partSoft:#3A2A0E; --bad:#FF8A80; --badSoft:#431D1B;
     --shadow:none; color-scheme:dark;
   }
 }
@@ -35,7 +35,7 @@
   --bg:#0B1220; --surface:#131C2E; --surface2:#1B2740; --ink:#EEF2F8; --muted:#A9B6CA; --line:#2A3752;
   --accent:#5CC8D6; --accentInk:#06222A; --accentSoft:#12323C; --accentText:#7FDCE8;
   --l1:#5CC8D6; --l2:#9DB0F5; --l3:#EDBB5A; --l4:#F594B0;
-  --ok:#7FDCE8; --okSoft:#12323C; --part:#EDBB5A; --partSoft:#3A2B10; --bad:#F594B0; --badSoft:#3A1B28;
+  --ok:#5EDB8F; --okSoft:#123826; --part:#FFB547; --partSoft:#3A2A0E; --bad:#FF8A80; --badSoft:#431D1B;
   --shadow:none; color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -117,6 +117,7 @@ button:disabled{cursor:not-allowed}
 .opt.wrong{background:var(--badSoft);border-color:var(--bad)}
 .opt.wrong .lt{background:var(--bad);color:var(--surface)}
 .opt.wrong .dot{background:var(--bad);border-color:var(--bad);color:var(--surface)}.opt.wrong .dot .i-ko{display:block}
+.opt.right.reveal{border-style:dashed}
 .opt.missed{background:var(--partSoft);border:2px dashed var(--part)}
 .opt.missed .lt{background:var(--part);color:var(--surface)}
 .opt.missed .dot{border-color:var(--part);color:var(--part)}.opt.missed .dot .i-ok{display:block}
