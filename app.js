@@ -58,7 +58,9 @@
     } else if (q.type === "order") {
       p.start = shuffled(q.items.length, "r" + q.id, true);
     } else if (q.type === "match") {
-      p.rights = shuffled(q.pairs.length, "m" + q.id, false);
+      p.uniq = [];
+      q.pairs.forEach(function (pr) { if (p.uniq.indexOf(pr[1]) < 0) p.uniq.push(pr[1]); });
+      p.rights = shuffled(p.uniq.length, "m" + q.id, false);
     }
     prep[q.id] = p; return p;
   }
@@ -71,7 +73,7 @@
       return Math.max(0, (good - bad) / q.correct.length);
     }
     if (q.type === "order") { ok = 0; for (i = 0; i < sel.length; i++) if (sel[i] === i) ok++; return ok / q.items.length; }
-    if (q.type === "match") { ok = 0; for (i = 0; i < sel.length; i++) if (sel[i] === i) ok++; return ok / q.pairs.length; }
+    if (q.type === "match") { var u = prepare(q).uniq; ok = 0; for (i = 0; i < sel.length; i++) if (sel[i] > -1 && u[sel[i]] === q.pairs[i][1]) ok++; return ok / q.pairs.length; }
     return 0;
   }
   function status(sc) { return sc >= 0.999 ? "ok" : sc > 0 ? "part" : "ko"; }
@@ -95,8 +97,9 @@
     if (!F) main.innerHTML = soonHTML(state.tab);
     else main.innerHTML = '<div class="layout">' + sideHTML(state.tab) + '<div class="stage">' +
       (state.view[state.tab] === "result" ? resultHTML(state.tab) : quizHTML(state.tab)) + "</div></div>";
-    var st = ficheStats("f1");
-    $("#total").innerHTML = st ? "<strong>" + pts(st.sum) + "</strong><span>" + (st.sum < 2 ? "point" : "points") + " sur " + st.total + " · fiche 1</span>" : "";
+    var sum = 0, tot = 0, done = 0;
+    Object.keys(FICHES).forEach(function (k) { var x = ficheStats(k); sum += x.sum; tot += x.total; done += x.done; });
+    $("#total").innerHTML = "<strong>" + pts(sum) + "</strong><span>" + (sum < 2 ? "point" : "points") + " sur " + tot + " · " + done + " questions faites</span>";
     save();
   }
 
@@ -177,9 +180,9 @@
       var ms = done ? a.sel : (draft[q.id] || (draft[q.id] = q.pairs.map(function () { return -1; })));
       q.pairs.forEach(function (pr, li) {
         var cls = "mrow", fix = "";
-        if (done) { var ok = ms[li] === li; cls += ok ? " right" : " wrong"; if (!ok) fix = '<div class="fix">Bonne réponse : ' + esc(pr[1]) + "</div>"; }
+        if (done) { var ok = ms[li] > -1 && p.uniq[ms[li]] === pr[1]; cls += ok ? " right" : " wrong"; if (!ok) fix = '<div class="fix">Bonne réponse : ' + esc(pr[1]) + "</div>"; }
         var o = '<option value="-1"' + (ms[li] === -1 ? " selected" : "") + ">Choisis…</option>";
-        p.rights.forEach(function (ri) { o += '<option value="' + ri + '"' + (ms[li] === ri ? " selected" : "") + ">" + esc(q.pairs[ri][1]) + "</option>"; });
+        p.rights.forEach(function (ri) { o += '<option value="' + ri + '"' + (ms[li] === ri ? " selected" : "") + ">" + esc(p.uniq[ri]) + "</option>"; });
         h += '<div class="' + cls + '"><span>' + esc(pr[0]) + '</span><select data-left="' + li + '" aria-label="' + esc(pr[0]) + '"' + (done ? " disabled" : "") + ">" + o + "</select>" + fix + "</div>";
       });
     }
@@ -243,11 +246,12 @@
   /* ───────── bilan ───────── */
   function resultHTML(id) {
     var F = FICHES[id], A = state.ans[id] || {}, st = ficheStats(id), p = st.sum / st.total;
-    var msg = p >= 0.9 ? "Solide. La fiche 1 est dans la poche, on peut passer à la suite." :
-      p >= 0.7 ? "Bon niveau. Quelques points à reprendre avant de passer à la fiche 2." :
-      p >= 0.5 ? "La base est là, mais l’articulation des textes mérite une relecture. Refais les questions ratées." :
-      "On reprend la fiche 1 tranquillement, puis on refait le quiz. Les explications sont là pour ça.";
-    var h = '<section role="tabpanel" aria-labelledby="tab-' + id + '"><article class="card res"><span class="chip">Bilan · Fiche 1</span>';
+    var tabInfo = TABS.filter(function (x) { return x.id === id; })[0], nextTab = TABS[tabInfo.n];
+    var msg = p >= 0.9 ? "Solide. La fiche " + tabInfo.n + " est dans la poche, on peut passer à la suite." :
+      p >= 0.7 ? "Bon niveau. Quelques points à reprendre avant de passer à la suite." :
+      p >= 0.5 ? "La base est là, mais certains points méritent une relecture. Refais les questions ratées." :
+      "On reprend la fiche " + tabInfo.n + " tranquillement, puis on refait le quiz. Les explications sont là pour ça.";
+    var h = '<section role="tabpanel" aria-labelledby="tab-' + id + '"><article class="card res"><span class="chip">Bilan · Fiche ' + tabInfo.n + '</span>';
     h += '<div class="big" style="margin-top:12px">' + pts(st.sum) + "<small> / " + st.total + "</small></div>";
     h += '<p class="msg">' + pct(p) + " % de réussite. " + msg + "</p>";
     h += '<div class="rl">' + F.levels.map(function (l) {
@@ -258,7 +262,7 @@
     h += '<div class="row-actions">' +
       (missed.length ? '<button class="btn" data-act="redo">Refaire les ' + missed.length + " ratées</button>" : "") +
       '<button class="btn ghost" data-act="reset">' + (confirmReset ? "Sûr ? Clique encore pour tout effacer" : "Tout recommencer") + "</button>" +
-      '<button class="btn ghost" disabled>Fiche 2 · bientôt</button></div>';
+      (nextTab ? (FICHES[nextTab.id] ? '<button class="btn" data-tab="' + nextTab.id + '">Fiche ' + nextTab.n + " suivante →</button>" : '<button class="btn ghost" disabled>Fiche ' + nextTab.n + " · bientôt</button>") : "") + "</div>";
     if (missed.length) {
       h += '<div class="review"><h3>À revoir</h3>' + missed.map(function (x) {
         var a = A[x.q.id];

@@ -599,7 +599,7 @@ window.FICHES.f1 = {
       q: "Avant de valider les 6 heures de Karim, que faut-il faire ou contrôler ? (plusieurs réponses)",
       opts: [
         "Faire valider la demande par Alain",
-        "Contrôler les repos (11 h) et les maxima (10 h par jour, 48 h, moyenne de 44 h) et le contingent",
+        "Contrôler les repos (11 h) et les maxima (10 h par jour, 48 h par semaine, moyenne légale de 44 h sur 12 semaines) et le contingent",
         "Relever les heures effectivement réalisées",
         "Prévenir Karim et examiner toute contrainte précise de sa part",
         "Obtenir sa signature pour chaque heure supplémentaire",
